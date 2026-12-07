@@ -68,13 +68,8 @@ export class Game {
   /** The loading screen stays up until the player taps: that tap is what lets the browser play the base song. */
   private waitForTap() {
     const el = $('loading');
-    el.classList.add('ready');
-    $('loadingText').textContent = 'Press anywhere to play';
-    if (this.cfg.market.host) {
-      const logo = $('loadingLogo') as HTMLImageElement;
-      logo.src = './assets/host/loading.webp'; logo.alt = 'Dana White presents Goated Ground & Pound'; logo.classList.add('host');
-      gsap.fromTo(logo, { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.4, ease: 'power2.out' });
-    }
+    const ready = () => { el.classList.add('ready'); $('loadingText').textContent = 'Press anywhere to play'; };
+    if (this.cfg.market.host) this.revealHost().then(ready); else ready();
     const go = (ev: Event) => {
       ev.preventDefault();
       el.removeEventListener('pointerdown', go); window.removeEventListener('keydown', go);
@@ -84,11 +79,34 @@ export class Game {
     el.addEventListener('pointerdown', go); window.addEventListener('keydown', go);
   }
 
+  /** Loading to host: Dana rises up behind the logo, the logo shrinks and lands on his podium as its sign. */
+  private async revealHost() {
+    const art = $('loadArt'), logo = $('loadingLogo'), host = $('loadingHost') as HTMLImageElement;
+    try { await host.decode(); } catch { /* show it anyway */ }
+    $('loadingText').textContent = '';
+    art.classList.add('host'); host.hidden = false;
+    const W = art.offsetWidth;
+    gsap.set(logo, { yPercent: -50 });
+    const tl = gsap.timeline();
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      tl.fromTo(host, { opacity: 0 }, { opacity: 1, duration: 0.4 }).to(logo, { opacity: 0, duration: 0.4 }, 0);
+    } else {
+      // The podium sign sits 0.497 art-widths below the art's centre and is 0.805 of the logo's size.
+      tl.to(logo, { scale: 1.08, duration: 0.22, ease: 'power2.out' })
+        .fromTo(host, { opacity: 0, y: W * 0.18 }, { opacity: 1, y: 0, duration: 0.7, ease: 'power3.out' }, 0.2)
+        .to(logo, { y: W * 0.497, scale: 0.805, duration: 0.62, ease: 'power3.inOut' }, 0.3)
+        .to(logo, { opacity: 0, duration: 0.14 }, 0.9)
+        .fromTo(host, { filter: 'brightness(1.7)' }, { filter: 'brightness(1)', duration: 0.45, ease: 'power2.out', immediateRender: false }, 0.9)
+        .fromTo(art, { y: 0 }, { keyframes: [{ y: 6 }, { y: -3 }, { y: 0 }], duration: 0.22 }, 0.9);
+    }
+    await tl;
+  }
+
   /** Opening bell: the bell rings, a Round 1 card slams in over the logo, then the slot opens. */
   private roundBell(el: HTMLElement) {
     audio.unlock();
     audio.play('bell_intro');
-    const card = $('roundCard'), logo = $('loadingLogo');
+    const card = $('roundCard'), logo = $('loadArt');
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     gsap.set(card, { xPercent: -50, yPercent: -50 });
     const tl = gsap.timeline({ onComplete: () => { el.hidden = true; } });
@@ -200,6 +218,9 @@ export class Game {
   private host(name: string, inner = '') {
     return this.cfg.market.host ? `<div class="ov-host ${name}"><img src="./assets/host/${name}.webp" alt="Dana White">${inner}</div>` : '';
   }
+  private cheque(inner: string) { return this.host('cheque', inner); }
+  /** Shrinks a cheque amount so long numbers stay inside the cheque. */
+  private fitAmount(el: HTMLElement, text: string) { el.style.fontSize = `${Math.min(50, Math.floor(520 / Math.max(text.length, 1)))}px`; }
   /** Shows a panel over the stage; resolves on click/Space, or after autoMs when given. */
   private panel(html: string, opts: { red?: boolean; autoMs?: number } = {}): Promise<void> {
     const ov = $('overlay');
@@ -357,7 +378,12 @@ export class Game {
           break;
         case 'fs_outro':
           audio.play('fight_over');
-          if (!ev.capped) await this.panel(`<h1 class="d ov-h">Title Fight <span>over</span></h1><span class="d ov-s">You have won</span><div class="d ov-total">${this.fromH(ev.win)}</div><span class="d ov-s">in ${ev.spins} free spins</span><span class="ov-hint">Press anywhere to continue</span>`, { red: true });
+          if (!ev.capped && this.cfg.market.host) {
+            const total = this.fromH(ev.win);
+            const p = this.panel(`<h1 class="d ov-h">Title Fight <span>over</span></h1><span class="d ov-s">You have won ${total}</span><span class="d ov-s">in ${ev.spins} free spins</span><span class="ov-hint">Press anywhere to continue</span>${this.cheque(`<div class="d amt" id="fsAmt">${total}</div>`)}`, { red: true });
+            this.fitAmount($('fsAmt'), total);
+            await p;
+          } else if (!ev.capped) await this.panel(`<h1 class="d ov-h">Title Fight <span>over</span></h1><span class="d ov-s">You have won</span><div class="d ov-total">${this.fromH(ev.win)}</div><span class="d ov-s">in ${ev.spins} free spins</span><span class="ov-hint">Press anywhere to continue</span>`, { red: true });
           break;
         case 'round_end':
           if (ev.capped) { audio.play('knockout'); await this.panel(`<h1 class="d ov-h big">${this.cfg.theme.cap_name}!</h1><div class="d ov-total">${this.fromH(ev.win)}</div><span class="d ov-s">Lights out. Max win.</span><span class="ov-hint">Press anywhere to continue</span>${this.host('belt')}`, { red: true }); }
@@ -439,12 +465,12 @@ export class Game {
     if (!name) return;
     const level = Math.max(0, tiers.findIndex(t => t.name === name));
     audio.play(['tier_rocked', 'tier_brutal', 'tier_savage', 'tier_goated'][level]);
-    // With the host on, the top level puts the amount on Dana's cheque instead of the plate.
-    const cheque = this.cfg.market.host && level === 3;
-    const amount = cheque ? this.host('cheque', '<div class="d" id="tierAmt"></div>')
-      : `<div class="ov-plate"><img src="./assets/ui/plate.webp" alt=""><div class="d" id="tierAmt"></div></div>${this.host(['rocked', 'brutal', 'savage', 'cheque'][level])}`;
+    // With the host on, Dana holds the amount on his cheque; otherwise it sits on the gold plate.
+    const amount = this.cfg.market.host ? this.cheque('<div class="d amt" id="tierAmt"></div>')
+      : '<div class="ov-plate"><img src="./assets/ui/plate.webp" alt=""><div class="d" id="tierAmt"></div></div>';
     const p = this.panel(`<h1 class="d ov-h big">${name}!</h1>${amount}`, { red: true, autoMs: ms });
     const o = { v: 0 }, el = document.getElementById('tierAmt')!;
+    if (this.cfg.market.host) this.fitAmount(el, this.fromH(h));
     audio.loop('count_loop');
     gsap.to(o, { v: h, duration: Math.min(1.6, ms / 1600), ease: 'power1.out', onUpdate: () => { el.textContent = this.fromH(Math.round(o.v / 5) * 5); },
       onComplete: () => { audio.stopLoop('count_loop'); audio.play('count_end'); } });
