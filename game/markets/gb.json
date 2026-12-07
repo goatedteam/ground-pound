@@ -19,5 +19,6 @@
   "autoplay": false,
   "show_net_position": true,
   "show_session_time": true,
-  "gore": 0
+  "gore": 0,
+  "host": false
 }

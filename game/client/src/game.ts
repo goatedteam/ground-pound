@@ -70,6 +70,11 @@ export class Game {
     const el = $('loading');
     el.classList.add('ready');
     $('loadingText').textContent = 'Press anywhere to play';
+    if (this.cfg.market.host) {
+      const logo = $('loadingLogo') as HTMLImageElement;
+      logo.src = './assets/host/loading.webp'; logo.alt = 'Dana White presents Goated Ground & Pound'; logo.classList.add('host');
+      gsap.fromTo(logo, { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.4, ease: 'power2.out' });
+    }
     const go = (ev: Event) => {
       ev.preventDefault();
       el.removeEventListener('pointerdown', go); window.removeEventListener('keydown', go);
@@ -191,11 +196,17 @@ export class Game {
   }
   private setBusy(b: boolean) { this.busy = b; if (!b) this.fast = false; this.applySpeed(); this.refresh(); }
 
+  /** Dana White art for a panel, when the market shows the host. */
+  private host(name: string, inner = '') {
+    return this.cfg.market.host ? `<div class="ov-host ${name}"><img src="./assets/host/${name}.webp" alt="Dana White">${inner}</div>` : '';
+  }
   /** Shows a panel over the stage; resolves on click/Space, or after autoMs when given. */
   private panel(html: string, opts: { red?: boolean; autoMs?: number } = {}): Promise<void> {
     const ov = $('overlay');
     ov.className = `overlay${opts.red ? ' red' : ''}`; ov.innerHTML = html; ov.hidden = false;
     gsap.fromTo(ov, { opacity: 0 }, { opacity: 1, duration: 0.2 });
+    const host = ov.querySelector('.ov-host');
+    if (host) { ov.classList.add('with-host'); gsap.fromTo(host, { x: -140, opacity: 0 }, { x: 0, opacity: 1, duration: 0.4, ease: 'back.out(1.4)' }); }
     return new Promise(res => {
       let timer = 0;
       const done = () => { if (!this.dismiss) return; this.dismiss = null; clearTimeout(timer); ov.hidden = true; ov.innerHTML = ''; res(); };
@@ -349,7 +360,7 @@ export class Game {
           if (!ev.capped) await this.panel(`<h1 class="d ov-h">Title Fight <span>over</span></h1><span class="d ov-s">You have won</span><div class="d ov-total">${this.fromH(ev.win)}</div><span class="d ov-s">in ${ev.spins} free spins</span><span class="ov-hint">Press anywhere to continue</span>`, { red: true });
           break;
         case 'round_end':
-          if (ev.capped) { audio.play('knockout'); await this.panel(`<h1 class="d ov-h big">${this.cfg.theme.cap_name}!</h1><div class="d ov-total">${this.fromH(ev.win)}</div><span class="d ov-s">Lights out. Max win.</span><span class="ov-hint">Press anywhere to continue</span>`, { red: true }); }
+          if (ev.capped) { audio.play('knockout'); await this.panel(`<h1 class="d ov-h big">${this.cfg.theme.cap_name}!</h1><div class="d ov-total">${this.fromH(ev.win)}</div><span class="d ov-s">Lights out. Max win.</span><span class="ov-hint">Press anywhere to continue</span>${this.host('belt')}`, { red: true }); }
           else if (!res.round.free_spins && ev.win >= 1000) await this.tier(ev.win, PACE.tierMs);
           if (this.fight) this.setFight(false);
           this.balance = res.balance_minor; this.net = res.net_position_minor;
@@ -410,7 +421,7 @@ export class Game {
   private async fightIntro(ev: Extract<Ev, { t: 'fs_intro' }>) {
     if (!ev.bought) await wait(0.7);
     audio.play('bell_intro'); audio.play('crowd_roar', { gain: 0.8 });
-    await this.panel(`<h1 class="d ov-h">It's a <span>Title Fight</span></h1><span class="d ov-s">You have won</span><div class="ov-card"><img src="./assets/ui/roundcard.webp" alt=""><div class="d">${ev.awarded}</div></div><span class="d ov-s">Free spins</span><span class="ov-hint">Press anywhere to continue</span>`, { red: true });
+    await this.panel(`<h1 class="d ov-h">It's a <span>Title Fight</span></h1><span class="d ov-s">You have won</span><div class="ov-card"><img src="./assets/ui/roundcard.webp" alt=""><div class="d">${ev.awarded}</div></div><span class="d ov-s">Free spins</span><span class="ov-hint">Press anywhere to continue</span>${this.host(ev.preheated ? 'grudge' : 'main_event')}`, { red: true });
     this.setFight(true);
     this.setSpinsLeft(ev.awarded);
     $('strip2').innerHTML = `Spins left ${ev.awarded}`;
@@ -426,8 +437,13 @@ export class Game {
     let name = '';
     for (const t of tiers) if (x >= t.min) name = t.name;
     if (!name) return;
-    audio.play(['tier_rocked', 'tier_brutal', 'tier_savage', 'tier_goated'][Math.max(0, tiers.findIndex(t => t.name === name))]);
-    const p = this.panel(`<h1 class="d ov-h big">${name}!</h1><div class="ov-plate"><img src="./assets/ui/plate.webp" alt=""><div class="d" id="tierAmt"></div></div>`, { red: true, autoMs: ms });
+    const level = Math.max(0, tiers.findIndex(t => t.name === name));
+    audio.play(['tier_rocked', 'tier_brutal', 'tier_savage', 'tier_goated'][level]);
+    // With the host on, the top level puts the amount on Dana's cheque instead of the plate.
+    const cheque = this.cfg.market.host && level === 3;
+    const amount = cheque ? this.host('cheque', '<div class="d" id="tierAmt"></div>')
+      : `<div class="ov-plate"><img src="./assets/ui/plate.webp" alt=""><div class="d" id="tierAmt"></div></div>${this.host(['rocked', 'brutal', 'savage', 'cheque'][level])}`;
+    const p = this.panel(`<h1 class="d ov-h big">${name}!</h1>${amount}`, { red: true, autoMs: ms });
     const o = { v: 0 }, el = document.getElementById('tierAmt')!;
     audio.loop('count_loop');
     gsap.to(o, { v: h, duration: Math.min(1.6, ms / 1600), ease: 'power1.out', onUpdate: () => { el.textContent = this.fromH(Math.round(o.v / 5) * 5); },

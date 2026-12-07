@@ -15,6 +15,8 @@ export interface PlayResult { round_id: string; round: Round; bet_minor: number;
 export interface Market {
   id: string; currency: string; buys: boolean; bet_ladder_minor: number[]; default_bet_minor: number; max_stake_minor: number;
   min_cycle_ms: number; gore: 0 | 1 | 2; turbo: boolean; autoplay: boolean; show_net_position: boolean; show_session_time: boolean;
+  /** Show the Dana White host art (loading screen, free spins intros, big wins). Off where celebrity rules need a compliance check. */
+  host?: boolean;
 }
 export interface ThemeSymbol { id: number; key: string; name: string; asset: string }
 export interface GameConfig {

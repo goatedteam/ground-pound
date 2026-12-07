@@ -31,4 +31,8 @@ Development build, play money only. Not real-money ready: the RNG is not certifi
 - Autoplay is a fixed 25 spins with no settings panel.
 - Session wallet and round store are in memory and reset when the server restarts.
 - Fonts are stand-ins (Kanit, Barlow) loaded from Google Fonts.
+- Dana White host art (`assets/host/`) is AI-drawn from the partner's reference illustration. It needs sign-off from his team, and the licence must cover illustrated likeness, before launch.
+- The host is off in the GB preset until compliance confirms whether celebrity rules apply to in-game appearances, not only advertising.
+- The buy-screen signature and his voice lines are not in yet: they need a real signature and studio recordings.
+- The GOATED Win cheque and Knockout belt were checked in the browser only with edited test rounds; the demo library has no round that big.
 - The static demo picks from a finite library of pre-drawn rounds, so its return is not a faithful RTP sample.

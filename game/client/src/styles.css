@@ -127,6 +127,12 @@ button.sign:disabled { filter: saturate(0.5) brightness(0.8); }
 .ov-plate { position: relative; width: 320px; height: 320px; }
 .ov-plate img { position: absolute; inset: 0; width: 100%; height: 100%; }
 .ov-plate div { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 46px; color: #4a2c00; font-variant-numeric: tabular-nums; }
+.overlay.with-host { padding-left: 440px; box-sizing: border-box; }
+.overlay.with-host .ov-h { font-size: 72px; }
+.overlay.with-host .ov-h.big { font-size: 104px; }
+.ov-host { position: absolute; left: 24px; bottom: 0; height: 600px; pointer-events: none; filter: drop-shadow(0 14px 28px rgba(0, 0, 0, 0.6)); }
+.ov-host img { display: block; height: 100%; width: auto; }
+.ov-host.cheque #tierAmt { position: absolute; left: 18%; right: 18%; top: 54%; height: 18%; display: flex; align-items: center; justify-content: center; font-size: 44px; color: #1b1d23; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ov-total { font-size: 96px; color: #f3f1ea; text-shadow: 0 5px 0 #0b0b0d; font-variant-numeric: tabular-nums; }
 
 .contract { position: relative; width: 760px; height: 604px; color: #2b1a0c; }
@@ -166,6 +172,7 @@ button.sign:disabled { filter: saturate(0.5) brightness(0.8); }
 .loading { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; gap: 28px; align-items: center; justify-content: center; background: radial-gradient(ellipse at 50% 40%, #2a0d14 0%, #0e0d15 70%); font-size: 28px; }
 .loading img { width: min(440px, 70vw); height: auto; filter: drop-shadow(0 12px 32px rgba(0, 0, 0, 0.7)); }
 .loading.ready { cursor: pointer; }
+.loading img.host { width: auto; height: min(66vh, 620px); }
 .round-card { position: absolute; left: 50%; top: 50%; width: 330px; height: 239px; opacity: 0; pointer-events: none; filter: drop-shadow(0 16px 30px rgba(0, 0, 0, 0.75)); }
 .round-card img { position: absolute; inset: 0; width: 100%; height: 100%; }
 .round-card span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 66px; color: #a30d2a; text-transform: uppercase; white-space: nowrap; }
