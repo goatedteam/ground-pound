@@ -10,10 +10,19 @@ under `game/client/public/assets/`.
 - `sfx/<sound>_<take>.mp3`: raw ElevenLabs takes, one file per take. The prompts are in the audio doc,
   and every take is also in the ElevenLabs flow linked from the developer handoff.
 
+- `voice/<line>_<take>.mp3`: Dana White's lines, supplied by the partner (welcome, main_event, grudge, brutal,
+  savage, cheque, knockout). Shipped under `vo/`, trimmed and levelled by `--vo`.
+
 Rebuild the processed sound effects and the base song:
 
 ```bash
 python game/tools/prepare_audio.py --sfx assets-src/audio/sfx --music base=assets-src/audio/music/base_main_riff.mp3
+```
+
+Rebuild the voice lines on their own:
+
+```bash
+python game/tools/prepare_audio.py --vo assets-src/audio/voice
 ```
 
 Add `--music fight=assets-src/audio/music/fight_title_fight.mp3` only if you want new loop points for the

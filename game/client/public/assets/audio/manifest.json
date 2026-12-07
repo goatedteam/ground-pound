@@ -223,5 +223,49 @@
    "loopEnd": 152.423,
    "gain": 1.0
   }
+ },
+ "vo": {
+  "brutal": {
+   "files": [
+    "vo/brutal_1"
+   ],
+   "gain": 1.0
+  },
+  "cheque": {
+   "files": [
+    "vo/cheque_1"
+   ],
+   "gain": 1.0
+  },
+  "grudge": {
+   "files": [
+    "vo/grudge_1"
+   ],
+   "gain": 1.0
+  },
+  "knockout": {
+   "files": [
+    "vo/knockout_1"
+   ],
+   "gain": 1.0
+  },
+  "main_event": {
+   "files": [
+    "vo/main_event_1"
+   ],
+   "gain": 1.0
+  },
+  "savage": {
+   "files": [
+    "vo/savage_1"
+   ],
+   "gain": 1.0
+  },
+  "welcome": {
+   "files": [
+    "vo/welcome_1"
+   ],
+   "gain": 1.0
+  }
  }
 }

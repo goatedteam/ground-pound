@@ -30,7 +30,7 @@ Short dated log of decisions the owner has made.
 | 2026-11-16 | Rules screen written for players: no development-build or RNG notes, no violence-level preview buttons |
 | 2026-11-16 | Buy sign reads "Buy Free Spins"; buy buttons read "Buy Main Event Spins" and "Buy Grudge Match Spins"; info screen has a Scatter section |
 | 2026-11-17 | Handed off to the development team |
-| 2026-12-07 | Dana White hosts the game: podium on the loading screen, Main Event and Grudge Match intros, a cheque carrying the amount on every win screen (Rocked to GOATED Win, and Title Fight over), and the Star Belt on Knockout. Presentation only; no UFC names, marks or Octagon. Behind the market flag `host` (on in default, off in GB until compliance reviews celebrity rules) |
+| 2026-12-07 | Dana White hosts the game: podium on the loading screen, Main Event and Grudge Match intros, a cheque carrying the amount on every win screen (Rocked to GOATED Win, and Title Fight over), and the Star Belt on Knockout. His voice lines (supplied by the partner) play on the first tap, the free spins intros, Brutal, Savage, the cheque wins and Knockout. Presentation only; no UFC names, marks or Octagon. Behind the market flag `host` (on in default, off in GB until compliance reviews celebrity rules) |
 
 Open: licensed fonts (Kanit and Barlow are stand-ins), layout-similarity legal review, target markets,
 trademark search on the name, whether the title-belt high symbol is too close to the scatter.

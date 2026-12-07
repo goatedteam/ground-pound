@@ -8,18 +8,23 @@
 
 interface SfxDef { files: string[]; gain?: number }
 interface MusicDef { file: string; loopStart: number; loopEnd: number; gain?: number }
-interface Manifest { sfx: Record<string, SfxDef>; music: Record<string, MusicDef> }
+interface Manifest { sfx: Record<string, SfxDef>; music: Record<string, MusicDef>; vo?: Record<string, SfxDef> }
 
 const BASE = './assets/audio/';
 const XFADE = 0.9; // seconds between music tracks
 const CROWD_UNDER_SONG = 0.16; // arena murmur kept low under the base song
 const CROWD_ALONE = 0.3; // murmur level when no base song is installed
+const DUCK = 0.3; // music level while Dana speaks
+const VO_REPEAT_GAP = 12; // seconds before the same line can play again
 
 class AudioEngine {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private sfxBus: GainNode | null = null;
   private musicBus: GainNode | null = null;
+  private voBus: GainNode | null = null;
+  private voice: AudioBufferSourceNode | null = null;
+  private voLast = new Map<string, number>();
   private manifest: Manifest | null = null;
   private ext = '.mp3';
   private buffers = new Map<string, Promise<AudioBuffer | null>>();
@@ -60,9 +65,11 @@ class AudioEngine {
       this.master.connect(this.ctx.destination);
       this.sfxBus = this.ctx.createGain(); this.sfxBus.gain.value = 0.9; this.sfxBus.connect(this.master);
       this.musicBus = this.ctx.createGain(); this.musicBus.gain.value = 0.55; this.musicBus.connect(this.master);
+      this.voBus = this.ctx.createGain(); this.voBus.gain.value = 1; this.voBus.connect(this.master);
       // decode everything while the loading screen is up so the first spin is not silent
       for (const def of Object.values(this.manifest.sfx)) def.files.forEach(f => this.buffer(f));
       for (const def of Object.values(this.manifest.music)) this.buffer(def.file);
+      for (const def of Object.values(this.manifest.vo ?? {})) def.files.forEach(f => this.buffer(f));
     }
     if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
     if (this.wanted && this.track?.name !== this.wanted) this.music(this.wanted);
@@ -108,6 +115,34 @@ class AudioEngine {
       src.connect(g).connect(this.sfxBus!);
       src.start();
     });
+  }
+
+  /**
+   * Speak one of Dana's lines. A new line cuts off the one playing, the same line is not repeated
+   * within VO_REPEAT_GAP seconds, and the music dips while he talks. Resolves with the line's length
+   * in seconds once it starts (0 when it does not play).
+   */
+  async say(name: string, opts: { delay?: number; force?: boolean } = {}): Promise<number> {
+    const def = this.manifest?.vo?.[name];
+    if (!this.ctx || !this.on || !def?.files.length) return 0;
+    const last = this.voLast.get(name) ?? -Infinity;
+    if (!opts.force && this.ctx.currentTime - last < VO_REPEAT_GAP) return 0;
+    this.voLast.set(name, this.ctx.currentTime);
+    const buf = await this.buffer(def.files[Math.floor(Math.random() * def.files.length)]);
+    if (!buf || !this.ctx) return 0;
+    try { this.voice?.stop(); } catch { /* already ended */ }
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    const g = this.ctx.createGain(); g.gain.value = def.gain ?? 1;
+    src.connect(g).connect(this.voBus!);
+    const t = this.ctx.currentTime + (opts.delay ?? 0);
+    src.start(t);
+    this.voice = src;
+    const m = this.musicBus!.gain;
+    m.cancelScheduledValues(t); m.setTargetAtTime(0.55 * DUCK, t, 0.06);
+    m.setTargetAtTime(0.55, t + buf.duration, 0.25);
+    src.onended = () => { if (this.voice === src) this.voice = null; };
+    return buf.duration;
   }
 
   /** Start a looping sound (the win count-up); stopLoop ends it. */

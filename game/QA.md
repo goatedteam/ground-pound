@@ -33,7 +33,8 @@ Development build, play money only. Not real-money ready: the RNG is not certifi
 - Fonts are stand-ins (Kanit, Barlow) loaded from Google Fonts.
 - Dana White host art (`assets/host/`) is AI-drawn from the partner's reference illustration. It needs sign-off from his team, and the licence must cover illustrated likeness, before launch.
 - The host is off in the GB preset until compliance confirms whether celebrity rules apply to in-game appearances, not only advertising.
-- The buy-screen signature and his voice lines are not in yet: they need a real signature and studio recordings.
+- The buy-screen signature is not in yet: it needs his real signature.
+- Voice lines: welcome (on the first tap, the bell rings on "Let's go"), Main Event and Grudge Match intros, Brutal, Savage, the cheque line on GOATED Win and Title Fight over, and Knockout. Rocked has no line. A line does not repeat within 12 s and the music dips while he talks. Checked for timing in the browser, not yet by ear.
 - The GOATED Win cheque and Knockout belt were checked in the browser only with edited test rounds; the demo library has no round that big.
 - The host pictures end at the hips or thighs. They are placed so the cut sits behind the control bar; full-length redraws are needed if the bar layout changes.
 - The reaction pictures (rocked, brutal, savage) are kept in assets-src/host but no longer used: the cheque is shown on every win screen.

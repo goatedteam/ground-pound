@@ -1,12 +1,14 @@
 """Prepare game audio: trim, level and encode sound effects; find loop points in songs.
 
-    python game/tools/prepare_audio.py --sfx <dir of raw takes> [--music base=<song.mp3>] [--music fight=<song.mp3>]
+    python game/tools/prepare_audio.py --sfx <dir of raw takes> [--vo <dir of voice lines>] [--music base=<song.mp3>] [--music fight=<song.mp3>]
 
 Raw sound-effect takes are named <sound>_<take>.mp3 (reel_stop_1.mp3, reel_stop_2.mp3 ...), as listed
 in the audio prompts doc. Each take is trimmed of leading and trailing silence (loops are left whole),
 levelled to a common loudness, faded at the tail and written as .webm (Opus) and .mp3 under
 game/client/public/assets/audio/. Songs get a loop region that starts after the intro and ends where the music
 matches it, with a level ramp and a short crossfade baked in so the loop has no audible seam.
+Voice lines (--vo) are named <line>_<take>.mp3 too; they are trimmed gently (so soft word endings stay),
+levelled a little louder than the effects and listed under "vo".
 assets/audio/manifest.json lists every file, its playback gain and the loop points.
 Requires ffmpeg and numpy.
 """
@@ -72,6 +74,29 @@ def prepare_sfx(path, loop):
         x[-n:] *= np.linspace(1, 0, n)[:, None]
     rms = float(np.sqrt((x ** 2).mean()))
     gain_db = TARGET_MEAN_DB - db(rms)
+    peak_db = db(float(np.abs(x).max())) + gain_db
+    if peak_db > PEAK_CEIL_DB:
+        gain_db -= peak_db - PEAK_CEIL_DB
+    return x * (10 ** (gain_db / 20))
+
+
+VO_TARGET_DB = -17.0
+
+
+def prepare_vo(path):
+    """Trim silence around a spoken line, keeping quiet word endings, and level it."""
+    x = decode(path)
+    env = np.abs(x).max(1)
+    thr = 10 ** (-42 / 20) * max(env.max(), 1e-9)  # 42 dB below the peak
+    idx = np.where(env > thr)[0]
+    if len(idx):
+        x = x[max(0, idx[0] - int(0.02 * SR)):min(len(x), idx[-1] + int(0.15 * SR))]
+    n = min(len(x), int(0.01 * SR))
+    x[:n] *= np.linspace(0, 1, n)[:, None]
+    n = min(len(x), int(0.06 * SR))
+    x[-n:] *= np.linspace(1, 0, n)[:, None]
+    voiced = x[np.abs(x).max(1) > 10 ** (-40 / 20) * np.abs(x).max()]  # level on speech, not pauses
+    gain_db = VO_TARGET_DB - db(float(np.sqrt((voiced ** 2).mean())))
     peak_db = db(float(np.abs(x).max())) + gain_db
     if peak_db > PEAK_CEIL_DB:
         gain_db -= peak_db - PEAK_CEIL_DB
@@ -146,12 +171,14 @@ def loudnorm(x, target=-18.0):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--sfx", type=Path, help="folder of raw takes named <sound>_<n>.mp3")
+    ap.add_argument("--vo", type=Path, help="folder of voice lines named <line>_<n>.mp3")
     ap.add_argument("--music", action="append", default=[], help="name=path to a song (base or fight)")
     a = ap.parse_args()
     (OUT / "sfx").mkdir(parents=True, exist_ok=True)
     (OUT / "music").mkdir(parents=True, exist_ok=True)
     mpath = OUT / "manifest.json"
     manifest = json.loads(mpath.read_text()) if mpath.exists() else {"sfx": {}, "music": {}}
+    manifest.setdefault("vo", {})
 
     if a.sfx:
         groups = {}
@@ -168,6 +195,24 @@ def main():
                 names.append(stem)
             manifest["sfx"][name] = {"files": names, "gain": GAIN.get(name, 0.8)}
             print(f"{name}: {len(names)} take(s)")
+
+    if a.vo:
+        (OUT / "vo").mkdir(parents=True, exist_ok=True)
+        groups = {}
+        for f in sorted(a.vo.glob("*.mp3")):
+            mt = re.match(r"(.+)_(\d+)$", f.stem)
+            if mt:
+                groups.setdefault(mt.group(1), []).append(f)
+        manifest["vo"] = {}
+        for name, files in sorted(groups.items()):
+            names = []
+            for i, f in enumerate(files, 1):
+                stem = f"vo/{name}_{i}"
+                y = prepare_vo(f)
+                encode(y, OUT / stem)
+                names.append(stem)
+                print(f"vo {name}_{i}: {len(y) / SR:.2f}s")
+            manifest["vo"][name] = {"files": names, "gain": 1.0}
 
     for spec in a.music:
         name, path = spec.split("=", 1)

@@ -74,10 +74,30 @@ export class Game {
       ev.preventDefault();
       el.removeEventListener('pointerdown', go); window.removeEventListener('keydown', go);
       el.classList.remove('ready');
-      this.roundBell(el);
+      void this.welcome(el);
     };
     el.addEventListener('pointerdown', go); window.addEventListener('keydown', go);
   }
+
+  /** Dana's welcome line plays on the first tap, and the bell rings on his "Let's go". Another tap skips ahead. */
+  private async welcome(el: HTMLElement) {
+    if (this.cfg.market.host) {
+      audio.unlock();
+      const d = await audio.say('welcome', { force: true });
+      if (d) {
+        gsap.to($('loadingText'), { opacity: 0, duration: 0.2 });
+        await new Promise<void>(res => {
+          const done = () => { clearTimeout(t); el.removeEventListener('pointerdown', done); window.removeEventListener('keydown', done); res(); };
+          const t = window.setTimeout(done, Math.max(0, d - 0.75) * 1000);
+          el.addEventListener('pointerdown', done); window.addEventListener('keydown', done);
+        });
+      }
+    }
+    this.roundBell(el);
+  }
+
+  /** One of Dana's lines, when the market shows the host. */
+  private say(name: string, delay = 0.35, force = false) { if (this.cfg.market.host) void audio.say(name, { delay, force }); }
 
   /** Loading to host: Dana rises up behind the logo, the logo shrinks and lands on his podium as its sign. */
   private async revealHost() {
@@ -380,13 +400,14 @@ export class Game {
           audio.play('fight_over');
           if (!ev.capped && this.cfg.market.host) {
             const total = this.fromH(ev.win);
+            this.say('cheque', 0.5);
             const p = this.panel(`<h1 class="d ov-h">Title Fight <span>over</span></h1><span class="d ov-s">You have won ${total}</span><span class="d ov-s">in ${ev.spins} free spins</span><span class="ov-hint">Press anywhere to continue</span>${this.cheque(`<div class="d amt" id="fsAmt">${total}</div>`)}`, { red: true });
             this.fitAmount($('fsAmt'), total);
             await p;
           } else if (!ev.capped) await this.panel(`<h1 class="d ov-h">Title Fight <span>over</span></h1><span class="d ov-s">You have won</span><div class="d ov-total">${this.fromH(ev.win)}</div><span class="d ov-s">in ${ev.spins} free spins</span><span class="ov-hint">Press anywhere to continue</span>`, { red: true });
           break;
         case 'round_end':
-          if (ev.capped) { audio.play('knockout'); await this.panel(`<h1 class="d ov-h big">${this.cfg.theme.cap_name}!</h1><div class="d ov-total">${this.fromH(ev.win)}</div><span class="d ov-s">Lights out. Max win.</span><span class="ov-hint">Press anywhere to continue</span>${this.host('belt')}`, { red: true }); }
+          if (ev.capped) { audio.play('knockout'); this.say('knockout', 0.6, true); await this.panel(`<h1 class="d ov-h big">${this.cfg.theme.cap_name}!</h1><div class="d ov-total">${this.fromH(ev.win)}</div><span class="d ov-s">Lights out. Max win.</span><span class="ov-hint">Press anywhere to continue</span>${this.host('belt')}`, { red: true }); }
           else if (!res.round.free_spins && ev.win >= 1000) await this.tier(ev.win, PACE.tierMs);
           if (this.fight) this.setFight(false);
           this.balance = res.balance_minor; this.net = res.net_position_minor;
@@ -447,6 +468,7 @@ export class Game {
   private async fightIntro(ev: Extract<Ev, { t: 'fs_intro' }>) {
     if (!ev.bought) await wait(0.7);
     audio.play('bell_intro'); audio.play('crowd_roar', { gain: 0.8 });
+    this.say(ev.preheated ? 'grudge' : 'main_event', 0.5, true);
     await this.panel(`<h1 class="d ov-h">It's a <span>Title Fight</span></h1><span class="d ov-s">You have won</span><div class="ov-card"><img src="./assets/ui/roundcard.webp" alt=""><div class="d">${ev.awarded}</div></div><span class="d ov-s">Free spins</span><span class="ov-hint">Press anywhere to continue</span>${this.host(ev.preheated ? 'grudge' : 'main_event')}`, { red: true });
     this.setFight(true);
     this.setSpinsLeft(ev.awarded);
@@ -465,6 +487,7 @@ export class Game {
     if (!name) return;
     const level = Math.max(0, tiers.findIndex(t => t.name === name));
     audio.play(['tier_rocked', 'tier_brutal', 'tier_savage', 'tier_goated'][level]);
+    if (level > 0) this.say(['', 'brutal', 'savage', 'cheque'][level]); // no line for Rocked: it comes up too often
     // With the host on, Dana holds the amount on his cheque; otherwise it sits on the gold plate.
     const amount = this.cfg.market.host ? this.cheque('<div class="d amt" id="tierAmt"></div>')
       : '<div class="ov-plate"><img src="./assets/ui/plate.webp" alt=""><div class="d" id="tierAmt"></div></div>';
